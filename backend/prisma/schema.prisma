@@ -1,0 +1,82 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ConditionType {
+  NEW
+  PRELOVED
+}
+
+enum AuthProvider {
+  GOOGLE
+  APPLE
+  FACEBOOK
+  X
+}
+
+model User {
+  id              String        @id @default(cuid())
+  email           String?       @unique
+  passwordHash    String?
+  name            String
+  bio             String?       @db.Text
+  avatarUrl       String?
+  authProvider    AuthProvider?
+  authProviderId  String?
+
+  items           Item[]
+  comments        Comment[]     @relation("UserComments")
+  ratingsGiven    Rating[]      @relation("RatingsGiven")
+  ratingsReceived Rating[]      @relation("RatingsReceived")
+  ratingAverage   Float         @default(0)
+  ratingsCount    Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([authProvider, authProviderId])
+}
+
+model Item {
+  id            String        @id @default(cuid())
+  title         String
+  description   String        @db.Text
+  price         Decimal       @db.Decimal(10,2)
+  conditionType ConditionType
+  images        String[]
+  seller        User          @relation(fields: [sellerId], references: [id])
+  sellerId      String
+  comments      Comment[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  @@index([sellerId])
+  @@index([conditionType])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String   @db.Text
+  item      Item     @relation(fields: [itemId], references: [id])
+  itemId    String
+  author    User     @relation("UserComments", fields: [authorId], references: [id])
+  authorId  String
+  createdAt DateTime @default(now())
+  @@index([itemId])
+}
+
+model Rating {
+  id        String   @id @default(cuid())
+  rater     User     @relation("RatingsGiven", fields: [raterId], references: [id])
+  raterId   String
+  ratee     User     @relation("RatingsReceived", fields: [rateeId], references: [id])
+  rateeId   String
+  score     Int
+  comment   String?  @db.Text
+  createdAt DateTime @default(now())
+  @@unique([raterId, rateeId])
+  @@index([rateeId])
+}
